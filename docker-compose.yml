@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  ai-content-creator:
+    build: .
+    container_name: ai_content_creator
+    environment:
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    depends_on:
+      - redis
+      - postgres
+    networks:
+      - ai_content_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai_content_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - ai_content_network
+
+  postgres:
+    image: postgres:14-alpine
+    container_name: ai_content_postgres
+    environment:
+      - POSTGRES_DB=ai_content_creator
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - ai_content_network
+
+  scheduler:
+    build: .
+    container_name: ai_content_scheduler
+    command: python scripts/scheduler.py
+    environment:
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+    depends_on:
+      - redis
+      - postgres
+      - ai-content-creator
+    restart: unless-stopped
+    networks:
+      - ai_content_network
+
+volumes:
+  redis_data:
+  postgres_data:
+
+networks:
+  ai_content_network:
+    driver: bridge
